@@ -1,5 +1,7 @@
 # SparkFi Projects
 
+**[项目申请到正式入库图解](docs/project-registration.md)** · 流程图、角色分工、补件与合并检查清单
+
 [提交公开项目申请](https://github.com/sparkfi-xyz/sparkfi-projects/issues/new?template=project.yml) · [申请列表](https://github.com/sparkfi-xyz/sparkfi-projects/issues) · [维护者审核](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/review-project.yml)
 
 只有合并到 main 的 `projects/<SYMBOL>.json` 才属于正式项目目录。提交 Issue、评论、填写标签、关闭 Issue 或生成评审分支均不代表已收录。收录只表示公开资料通过审核，不能自动授权发币、募集、转账或启动挖矿。
