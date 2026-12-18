@@ -1,0 +1,14 @@
+{
+  "name": "SparkFi registry form verification",
+  "symbol": "ZZFORM",
+  "description": "Temporary form and review test only. Do not merge.",
+  "website": "",
+  "risk": "Test fixture only. No issuance or funds.",
+  "category": "DeFi",
+  "logo": "",
+  "whitepaper": "",
+  "source": {
+    "issue": 9,
+    "sha256": "85532fcacfdeeeab39124b4b00af4cf181d797c1dc1b4921a26813743c6e548a"
+  }
+}
