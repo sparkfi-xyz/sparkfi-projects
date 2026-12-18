@@ -1,10 +1,10 @@
 # SparkFi 项目申请与入库指南
 
-[提交项目申请](https://github.com/sparkfi-xyz/sparkfi-projects/issues/new?template=project.yml) · [查询申请](https://github.com/sparkfi-xyz/sparkfi-projects/issues) · [查看评审 PR](https://github.com/sparkfi-xyz/sparkfi-projects/pulls) · [团队私有看板](https://github.com/orgs/sparkfi-xyz/projects/1)
+[提交项目申请](https://sparkfi.xyz/#/studio/apply) · [查询申请](https://sparkfi.xyz/#/studio/applications) · [查看评审 PR](https://github.com/sparkfi-xyz/sparkfi-projects/pulls) · [团队私有看板](https://github.com/orgs/sparkfi-xyz/projects/1)
 
 **怎样确认项目已经收录？** 打开[仓库的 main 分支](https://github.com/sparkfi-xyz/sparkfi-projects/tree/main)，找到 `projects/<SYMBOL>.json`，核对其中的 `source.issue` 与申请编号一致。只有维护者将审核通过的文件合并到 `main`，项目才正式入库。
 
-申请期间，一个项目沿用一个主 Issue。项目方在这里更新资料，审核人员在这里反馈。每个评审 PR 对应一份固定的申请正文，供维护者决定是否合并。
+申请期间，一个项目沿用一个主 Issue。项目方在 Studio 更新资料，审核人员在 Issue 反馈。每个评审 PR 对应一份固定的申请正文，供维护者决定是否合并。
 
 ## 1 · 从提交到入库
 
@@ -12,11 +12,11 @@
 
 ```mermaid
 flowchart TD
-    A["项目方提交公开 Issue"] --> B["自动加入私有看板"]
+    A["项目方在 Studio 签名提交，服务创建公开 Issue"] --> B["自动加入私有看板"]
     A --> C["Actions 校验申请字段"]
     B --> D{"审核人员核对资料"}
     C -->|通过| D
-    C -->|格式错误| E["项目方修改原 Issue 正文"]
+    C -->|格式错误| E["项目方在 Studio 用原钱包签名补件"]
     D -->|需要补充| E
     E --> C
     D -->|拒绝| F["添加 rejected 并关闭 Issue"]
@@ -45,19 +45,23 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     actor P as 项目方
+    participant S as SparkFi Studio
     participant I as 申请 Issue
     participant A as GitHub Actions
     actor R as 审核人员
     actor M as 仓库维护者
     participant G as 正式目录 main
-    P->>I: 提交公开资料
+    P->>S: UniSat 签署公开申请
+    S->>I: 验签并创建公开申请
     I->>A: 新建或编辑正文
     A-->>R: 提供字段校验结果
     opt 需要补件
         R->>I: 说明缺失内容，标记 changes-requested
-        P->>I: 编辑原正文并回复
+        I-->>S: 同步审核意见
+        P->>S: 修改资料，使用原钱包签名
+        S->>I: 验签并更新原申请，移除补件标签
         I->>A: 重新校验
-        R->>I: 确认补齐后移除补件标签
+        R->>I: 复核最新版本
     end
     R->>M: 确认项目归属和公开资料
     M->>I: 添加 approved
