@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "revision": "604c5a310876477424af354e37519e696cae72b9",
+  "projects": [],
+  "applications": [
+    {
+      "issue": 11,
+      "status": "Closed",
+      "symbol": "ZZSYNC"
+    },
+    {
+      "issue": 9,
+      "status": "Closed",
+      "symbol": "ZZFORM"
+    },
+    {
+      "issue": 7,
+      "status": "Closed",
+      "symbol": "ZZCHECK"
+    },
+    {
+      "issue": 5,
+      "status": "Closed",
+      "symbol": "ZZCHECK"
+    },
+    {
+      "issue": 3,
+      "status": "Closed",
+      "symbol": "ZZCHECK"
+    },
+    {
+      "issue": 2,
+      "status": "Closed",
+      "symbol": "ZZCHECK"
+    },
+    {
+      "issue": 1,
+      "status": "Closed",
+      "symbol": "ZZCHECK"
+    }
+  ]
+}
