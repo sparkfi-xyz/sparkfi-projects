@@ -38,7 +38,7 @@ export function projectFields(issue, record, events, editedAt, current = {}) {
     Version: data?.source.sha256.slice(0, 12) ?? null,
   }
   if (!current.Priority) out.Priority = 'Normal'
-  if (data?.network) out.Network = data.network
-  if (data?.launchDate) out['Launch Date'] = data.launchDate
+  if (data && Object.hasOwn(data, 'network')) out.Network = data.network || null
+  if (data && Object.hasOwn(data, 'launchDate')) out['Launch Date'] = data.launchDate || null
   return out
 }

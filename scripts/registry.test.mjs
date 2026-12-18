@@ -132,6 +132,11 @@ test('maps review lifecycle and protects private reviewer decisions', () => {
   assert.equal(data.Status, 'Submitted')
   assert.equal(data.Network, 'Testnet')
   assert.equal(data['Launch Date'], '2027-01-02')
+  const removed = read(null, {
+    body: body.replace('Testnet', 'Undecided').replace('2027-01-02', '_No response_'),
+  })
+  assert.equal(removed.Network, null)
+  assert.equal(removed['Launch Date'], null)
   assert.equal(data.Priority, undefined)
   assert.equal(data['Risk Level'], undefined)
   assert.equal(read(null, { assignees: [{}] }).Status, 'Reviewing')

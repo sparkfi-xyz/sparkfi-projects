@@ -41,10 +41,25 @@ gh api repos/sparkfi-xyz/sparkfi-projects/issues/编号 | node scripts/registry.
 
 ## [SparkFi Project Registry](https://github.com/orgs/sparkfi-xyz/projects/1)（仅团队可见）
 
-组织私有看板使用 GitHub Projects。管理员在仓库根目录用已授权 project 权限的 GitHub CLI 执行 `node scripts/board.mjs setup`。重复执行复用同名项目，保留已有状态。看板内置 Assignees 用于指派审核人。Issue 正文、标签、指派和评论公开，内部风险分级只放在私有字段。
+组织私有看板使用 GitHub Projects。管理员在仓库根目录用已授权 project 权限的 GitHub CLI 执行 `node scripts/board.mjs setup`。脚本只操作本组织的 1 号私有项目，会核对名称和可见性。重复执行保留已有字段。看板内置 Assignees 用于指派审核人。Issue 正文、标签、指派和评论公开，内部风险分级只放在私有字段。
 
 - 在看板 Workflows → Auto-add to project 选择 sparkfi-xyz/sparkfi-projects，过滤 `is:issue is:open`。已有申请可以手动同步。
-- 需要自动更新看板字段时，在仓库 Actions secrets 中配置专用的 REGISTRY_PROJECT_TOKEN，限组织 Projects 读写和本仓库 Issues 读取。禁止使用个人日常 CLI 令牌。默认仓库令牌没有跨组织看板权限。未配置时申请校验仍运行，维护者可在最新 main 上执行 `node scripts/board.mjs sync 编号`。
+- 仓库 Actions Secret `REGISTRY_PROJECT_TOKEN` 使用专用细粒度令牌，仅授予 sparkfi-xyz 组织 Projects 读写和公开仓库只读访问。到期前生成同权限替代令牌，更新 Secret，执行全量核对后撤销旧令牌。不要在仓库、Issue 或日志中粘贴令牌。缺失凭证会导致同步失败。
 - 新申请 Submitted，指派审核人后 Reviewing，需补充资料时添加 changes-requested。资料补齐后移除该标签。初审通过时添加 approved，拒绝时加 rejected 标签后关闭原申请。普通关闭对应 Closed，不能据此推断是否入库。已入库记录按来源 Issue 识别为 Registered，编辑原申请不能替换正式记录。
 - 看板状态仅用于协调。拖动卡片不会写入仓库。Issue 修改后需移除 approved，关闭旧 PR 并重新初审。合并 PR 才正式收录。合并之后通过 Issue 关闭事件同步，也可运行 Application intake 手动刷新。
 - 若 GitHub 拒绝自动创建 PR，先检查组织策略，再在仓库 Settings → Actions → General 启用 Allow GitHub Actions to create and approve pull requests。工作流本身不会批准或合并 PR。
+
+### 看板自动同步
+
+新建、编辑、指派、添加或移除标签、关闭和重开申请都会触发同步。`main` 的项目文件变更会触发全量核对，每天 UTC 02:21 另有一次定时核对。工作流逐项读回检查。失败时在 [Application intake](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/intake.yml) 从 main 运行，输入申请编号或 `all`。无须重开申请。看板卡片被手动拖动后，下一次同步会依据申请和正式记录重新计算状态。
+
+| 字段 | 取值规则 |
+| --- | --- |
+| Symbol、Category | 读取申请资料，旧版 Studio 未提供分类时填 Other |
+| Version | 申请正文 SHA-256 前 12 位，用于识别资料版本 |
+| Apply Date、Review Date | 申请创建日期和当前审核决定标签的日期，按 UTC 计算 |
+| Network、Launch Date | 原生表单可选目标网络与计划日期，日期使用 YYYY-MM-DD |
+| Priority | 空白时初始化为 Normal，保留审核人调整 |
+| Risk Level | 由审核人在私有看板评定，申请人的公开风险披露不会决定等级 |
+
+编辑已通过的正文后，原批准失效，资料有效时回到 Reviewing，校验失败时回到 Changes Requested。需要维护者重新审核并重新添加 approved。已正式入库的记录优先使用 main 上的快照，后续修改 Issue 不更改登记内容。
