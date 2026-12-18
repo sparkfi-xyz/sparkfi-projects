@@ -63,3 +63,11 @@ gh api repos/sparkfi-xyz/sparkfi-projects/issues/编号 | node scripts/registry.
 | Risk Level | 由审核人在私有看板评定，申请人的公开风险披露不会决定等级 |
 
 编辑已通过的正文后，原批准失效，资料有效时回到 Reviewing，校验失败时回到 Changes Requested。需要维护者重新审核并重新添加 approved。已正式入库的记录优先使用 main 上的快照，后续修改 Issue 不更改登记内容。
+
+## 公开索引
+
+[registry.json](https://raw.githubusercontent.com/sparkfi-xyz/sparkfi-projects/registry/registry.json) 由 [Publish public registry](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/publish-index.yml) 自动生成。只在 main 维护正式文件，不要手动编辑 registry 分支。
+
+- `projects` 仅包含 main 中通过结构校验的正式资料。名称、代码、来源编号或链接异常会阻止发布，保留上一份索引。
+- `applications` 只从公开 Issue、标签、指派情况和评审 PR 推导进度，公开编号、合法代币代码、状态及可用的评审 PR 编号。未入库申请正文、内部风险等级及审核意见不进入索引。生成流程不使用私有看板令牌。
+- `revision` 对应 main 的提交。Issue 变更、审核任务完成、main 更新后重新生成，每六小时核对一次。GitHub 缓存可能导致几分钟延迟。正式收录只表示资料通过审核，不能据此交易或判定链上发行状态。
