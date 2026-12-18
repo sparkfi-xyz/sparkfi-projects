@@ -1,0 +1,67 @@
+import { createHash } from 'node:crypto'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+function requireValid(value, message) {
+  if (!value) throw new Error(message)
+}
+
+export function parseIssue(issue) {
+  requireValid(issue.state === 'open' && !issue.pull_request, 'Expected an open issue')
+  requireValid(Number.isSafeInteger(issue.number) && issue.number > 0, 'Invalid issue number')
+  const blocks = [...issue.body.matchAll(/^```json[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)]
+  requireValid(blocks.length === 1, 'Expected exactly one JSON block')
+  let data
+  try {
+    data = JSON.parse(blocks[0][1])
+  } catch {
+    throw new Error('Malformed project JSON')
+  }
+  const limits = { name: 80, symbol: 10, description: 500, website: 200, risk: 500 }
+  requireValid(
+    data && Object.keys(data).sort().join() === Object.keys(limits).sort().join(),
+    'Unexpected or missing fields',
+  )
+  const project = {}
+  for (const [key, limit] of Object.entries(limits)) {
+    const val = data[key]
+    requireValid(
+      typeof val === 'string' && val.trim().length <= limit && (key === 'website' || val.trim()),
+      'Invalid ' + key,
+    )
+    requireValid(
+      !/[\x00-\x09\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]/u.test(val),
+      'Invalid characters in ' + key,
+    )
+    project[key] = val.trim()
+  }
+  requireValid(/^[A-Z][A-Z0-9]{1,9}$/.test(project.symbol), 'Invalid symbol')
+  requireValid(issue.title.trim() === '[Project] ' + project.symbol, 'Issue title must match symbol')
+  if (project.website) {
+    requireValid(URL.canParse(project.website), 'Invalid website')
+    const url = new URL(project.website)
+    requireValid(url.protocol === 'https:' && !url.username && !url.password, 'Expected a public HTTPS URL')
+  }
+  const digest = createHash('sha256').update(issue.body).digest('hex')
+  return { ...project, source: { issue: issue.number, sha256: digest } }
+}
+
+export function prepare(issue, directory) {
+  const project = parseIssue(issue)
+  mkdirSync(directory, { recursive: true })
+  for (const name of readdirSync(directory).filter((name) => name.endsWith('.json'))) {
+    const prior = JSON.parse(readFileSync(join(directory, name), 'utf8'))
+    requireValid(prior.source.issue !== issue.number, 'This issue is already registered')
+    requireValid(prior.symbol !== project.symbol, 'This symbol is already registered')
+  }
+  const file = join(directory, project.symbol + '.json')
+  writeFileSync(file, JSON.stringify(project, null, 2) + '\n', { flag: 'wx' })
+  return project
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const issue = JSON.parse(readFileSync(0, 'utf8'))
+  const project = prepare(issue, 'projects')
+  console.log(project.symbol)
+}
