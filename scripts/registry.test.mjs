@@ -57,3 +57,55 @@ test('does not overwrite an existing project or reuse an issue', (t) => {
   assert.throws(() => prepare(fixture({ name: 'Other' }, { number: 14 }), dir))
   assert.deepEqual(JSON.parse(readFileSync(join(dir, 'TEST.json'))), saved)
 })
+
+const formBody = `### Project name / 项目名称
+
+SparkFi workflow test
+
+### Symbol / 代币代码
+
+ZZCHECK
+
+### Category / 类别
+
+Infrastructure
+
+### Description / 项目介绍
+
+Isolated workflow verification only.
+
+### Website / 官网
+
+_No response_
+
+### Logo URL / 标志链接
+
+https://example.org/logo.png
+
+### Whitepaper / 白皮书
+
+_No response_
+
+### Risks / 风险披露
+
+Test only. No asset or production listing.
+
+### Confirmation / 确认
+
+- [x] I confirm accuracy and consent to publication / 确认资料真实并同意公开`
+test('native GitHub form supports optional links, CRLF and explicit consent', () => {
+  const read = (body) => parseIssue(fixture({ symbol: 'ZZCHECK' }, { body }))
+  const p = read(formBody.replaceAll('\n', '\r\n'))
+  assert.equal(p.website, '')
+  assert.equal(p.category, 'Infrastructure')
+  assert.equal(p.logo, 'https://example.org/logo.png')
+  for (const body of [
+    formBody.replace('[x]', '[ ]'),
+    formBody.replace('https:', 'javascript:'),
+    formBody.replace('Infrastructure', 'invalid'),
+    formBody + '\n### Symbol / 代币代码\nZZCHECK',
+    formBody + '\n### Secret\nx',
+    formBody.replace('ZZCHECK', 'OTHER'),
+  ])
+    assert.throws(() => read(body))
+})

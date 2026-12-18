@@ -1,3 +1,4 @@
+import { parseForm } from './form.mjs'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,14 +12,17 @@ export function parseIssue(issue) {
   requireValid(issue.state === 'open' && !issue.pull_request, 'Expected an open issue')
   requireValid(Number.isSafeInteger(issue.number) && issue.number > 0, 'Invalid issue number')
   const blocks = [...issue.body.matchAll(/^```json[ \t]*\r?\n([\s\S]*?)^```[ \t]*\r?$/gm)]
-  requireValid(blocks.length === 1, 'Expected exactly one JSON block')
-  let data
-  try {
-    data = JSON.parse(blocks[0][1])
-  } catch {
-    throw new Error('Malformed project JSON')
-  }
+  const form = issue.body.trimStart().startsWith('### ')
   const limits = { name: 80, symbol: 10, description: 500, website: 200, risk: 500 }
+  let data
+  if (form) {
+    requireValid(!blocks.length, 'Ambiguous form')
+    data = parseForm(issue.body)
+    Object.assign(limits, { category: 32, logo: 200, whitepaper: 200 })
+  } else {
+    requireValid(blocks.length === 1, 'Expected exactly one JSON block')
+    data = JSON.parse(blocks[0][1])
+  }
   requireValid(
     data && Object.keys(data).sort().join() === Object.keys(limits).sort().join(),
     'Unexpected or missing fields',
@@ -27,7 +31,9 @@ export function parseIssue(issue) {
   for (const [key, limit] of Object.entries(limits)) {
     const val = data[key]
     requireValid(
-      typeof val === 'string' && val.trim().length <= limit && (key === 'website' || val.trim()),
+      typeof val === 'string' &&
+        val.trim().length <= limit &&
+        (['website', 'logo', 'whitepaper'].includes(key) || val.trim()),
       'Invalid ' + key,
     )
     requireValid(
@@ -38,9 +44,9 @@ export function parseIssue(issue) {
   }
   requireValid(/^[A-Z][A-Z0-9]{1,9}$/.test(project.symbol), 'Invalid symbol')
   requireValid(issue.title.trim() === '[Project] ' + project.symbol, 'Issue title must match symbol')
-  if (project.website) {
-    requireValid(URL.canParse(project.website), 'Invalid website')
-    const url = new URL(project.website)
+  for (const link of [project.website, project.logo, project.whitepaper].filter(Boolean)) {
+    requireValid(URL.canParse(link) && !/\s/.test(link), 'Invalid website')
+    const url = new URL(link)
     requireValid(url.protocol === 'https:' && !url.username && !url.password, 'Expected a public HTTPS URL')
   }
   const digest = createHash('sha256').update(issue.body).digest('hex')
