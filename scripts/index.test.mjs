@@ -38,3 +38,8 @@ test('invalid links, extra fields, mismatched paths and duplicate sources block 
     assert.throws(() => generate({ 'ST.json': { ...p, ...data } }, [], [], 'a'))
   assert.throws(() => generate({ 'ST.json': p, 'XY.json': { ...p, symbol: 'XY' } }, [], [], 'a'))
 })
+
+test('omit historical fixture issues and reject fixture projects', () => {
+  assert.deepEqual(generate({}, [{ ...issue, title: '[Project] ZZSYNC' }], [], 'a').applications, [])
+  assert.throws(() => generate({ 'ZZPROOF.json': { ...p, symbol: 'ZZPROOF' } }, [], [], 'a'))
+})

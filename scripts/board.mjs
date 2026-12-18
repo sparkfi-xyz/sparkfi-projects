@@ -1,4 +1,6 @@
+import { excluded } from './production.mjs'
 import { execFileSync } from 'node:child_process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { projectFields } from './fields.mjs'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
@@ -25,6 +27,8 @@ function execute(args, input) {
 const org = 'sparkfi-xyz'
 const repo = org + '/sparkfi-projects'
 const title = 'SparkFi Project Registry'
+if (process.env.GITHUB_REPOSITORY !== repo || process.env.GITHUB_REF !== 'refs/heads/main')
+  throw new Error('Production registry main only')
 const gh = (...args) => execute(args)
 function graphql(query, variables = {}) {
   const result = execute(['api', 'graphql', '--input', '-'], JSON.stringify({ query, variables }))
@@ -42,7 +46,7 @@ if (!['setup', 'sync'].includes(mode)) throw new Error('Use setup or sync')
 const target = graphql('{organization(login:"sparkfi-xyz"){projectV2(number:1){id title closed public}}}')
   .organization.projectV2
 if (!target || target.title !== title || target.closed || target.public)
-  throw new Error('Expected private registry #1')
+  throw new Error('Expected private production registry #1')
 const projectId = target.id
 function details() {
   return graphql(
@@ -63,6 +67,7 @@ function details() {
                 ... on ProjectV2FieldCommon {
                   id
                   name
+                  dataType
                 }
                 ... on ProjectV2SingleSelectField {
                   options {
@@ -82,7 +87,8 @@ function details() {
   ).node
 }
 let board = details()
-if (board.public) throw new Error('Expected private registry board')
+if (board.url !== 'https://github.com/orgs/sparkfi-xyz/projects/1' || board.public)
+  throw new Error('Expected private registry board')
 if (mode === 'setup') console.log(board.url)
 const statuses = [
   'Submitted',
@@ -143,7 +149,16 @@ if (mode === 'setup') {
     if (!board.views.nodes.some((v) => v.name === name))
       mutate('createProjectV2View', { projectId, name, layout })
   }
-  console.log(details().views.nodes)
+  const ready = details()
+  for (const [name, kind] of Object.entries(definitions)) {
+    const f = ready.fields.nodes.find((v) => v?.name === name)
+    if (
+      !f ||
+      (Array.isArray(kind) ? !kind.every((v) => f.options?.some((o) => v === o.name)) : f.dataType !== kind)
+    )
+      throw new Error('Invalid production board schema for ' + name)
+  }
+  console.log('Verified production board fields and views', ready.views.nodes)
 } else {
   const query = `query($id:ID!){node(id:$id){... on ProjectV2Item{
     fieldValues(first:60){nodes{
@@ -174,11 +189,23 @@ if (mode === 'setup') {
         mutate('updateProjectV2ItemFieldValue', { ...input, value: val })
       }
     }
-    const result = read(itemId)
-    for (const [key, value] of Object.entries(expected)) {
-      if (value !== undefined && (result[key] ?? null) !== value)
-        throw new Error('Readback mismatch for ' + key)
+  }
+  // GitHub can set Closed or Reviewing asynchronously after add, close or link.
+  // Read back after those rules settle. Never retry writes to reviewer-owned fields.
+  async function reconcile(itemId, expected, current) {
+    for (const wait of [2000, 4000, 8000]) {
+      apply(itemId, expected, current)
+      await delay(wait)
+      current = read(itemId)
+      const mismatch = Object.keys(expected).filter(
+        (key) => expected[key] !== undefined && (current[key] ?? null) !== expected[key],
+      )
+      if (!mismatch.length) return
+      if (mismatch.some((key) => key !== 'Status'))
+        throw new Error('Readback mismatch for ' + mismatch.join(', '))
+      expected = { Status: expected.Status }
     }
+    throw new Error('Status did not settle after three checks')
   }
   const records = existsSync('projects')
     ? readdirSync('projects')
@@ -197,7 +224,10 @@ if (mode === 'setup') {
     if (!/^[1-9]\d*$/.test(number)) throw new Error('Issue number required')
     const path = 'repos/' + repo + '/issues/' + number
     const issue = gh('api', path)
+    if (excluded(issue)) continue
     const record = records.find((p) => p.source.issue === issue.number)
+    if (issue.repository_url !== 'https://api.github.com/repos/' + repo || issue.number !== Number(number))
+      throw new Error('Unexpected issue origin')
     if (issue.pull_request || (!record && !issue.title.startsWith('[Project]')))
       throw new Error('Not an application')
     const events = gh('api', '--paginate', '--slurp', path + '/events?per_page=100').flat()
@@ -207,7 +237,7 @@ if (mode === 'setup') {
     const { item } = mutate('addProjectV2ItemById', { projectId, contentId: issue.node_id }, 'item{id}')
     const current = read(item.id)
     const expected = projectFields(issue, record, events, editedAt, current)
-    apply(item.id, expected, current)
+    await reconcile(item.id, expected, current)
     console.log('Verified application #' + number + ' by reading back synchronized fields')
   }
 }

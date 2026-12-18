@@ -71,9 +71,9 @@ sequenceDiagram
 
 ### 项目方提交与补件
 
-1. 在 SparkFi Studio 预览公开资料，打开 GitHub 草稿并确认提交。也可直接填写[原生申请表](https://github.com/sparkfi-xyz/sparkfi-projects/issues/new?template=project.yml)。只保存草稿或模拟提交不会创建正式申请。
-2. 标题按 `[Project] ABC` 填写，替换为实际代币代码。原生表单要求填写项目名、代码、分类、介绍和风险披露，确认资料真实并同意公开。官网、Logo、白皮书链接、目标网络和计划上线日期可选。详见[字段规则](../README.md#项目方)。
-3. 需要补件时，直接编辑原 Issue 正文，保留字段标题，再留言说明改动。只在评论里补充内容，生成的 JSON 不会包含这些补充。
+1. 在 [SparkFi Studio](https://sparkfi.xyz/#/studio/apply) 填写项目资料并确认公开。请勿提交私钥、助记词、联系方式或内部资料。
+2. 确认消息显示 `https://sparkfi.xyz` 和正确的项目代码、版本，再使用 UniSat 签名。资料由服务账号公开提交，项目方无需登录 GitHub。
+3. 在[申请与进度](https://sparkfi.xyz/#/studio/applications)查看反馈、备份管理码。补件在原单修改，由首次申请的钱包重新签名。管理码只恢复查看权限。
 
 > Issue 正文、评论和编辑历史公开。请勿提交密钥、助记词、私人联系方式、收款资料或内部审核意见。
 
@@ -83,7 +83,7 @@ sequenceDiagram
 |---|---|---|
 | Submitted · 已提交 | 收到新申请 | 检查 [Application intake](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/intake.yml) 结果，指派审核人 |
 | Reviewing · 审核中 | 已指派审核人 | 核实项目归属、公开链接、风险披露及重复申请 |
-| Changes Requested · 待补充 | 校验失败或资料不足 | 在原 Issue 说明问题，加 `changes-requested`，确认补齐后移除 |
+| Changes Requested · 待补充 | 校验失败或资料不足 | 写权限审核人在原 Issue 用 `Studio:` 开头留言，加 `changes-requested`。站内签名补件后自动移除 |
 | Approved · 初审通过 | 有写权限的维护者添加 `approved` | 查看评审 PR，等待人工复核 |
 | Registered · 已入库 | `main` 已有对应来源的正式文件 | 核对文件与申请编号 |
 | Rejected · 已拒绝 | 明确拒绝申请 | 说明原因，加 `rejected` 并关闭 Issue |

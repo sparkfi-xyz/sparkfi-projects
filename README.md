@@ -2,15 +2,15 @@
 
 **[项目申请到正式入库图解](docs/project-registration.md)** · 流程图、角色分工、补件与合并检查清单
 
-[提交公开项目申请](https://github.com/sparkfi-xyz/sparkfi-projects/issues/new?template=project.yml) · [申请列表](https://github.com/sparkfi-xyz/sparkfi-projects/issues) · [维护者审核](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/review-project.yml)
+[提交公开项目申请](https://sparkfi.xyz/#/studio/apply) · [申请列表](https://github.com/sparkfi-xyz/sparkfi-projects/issues) · [维护者审核](https://github.com/sparkfi-xyz/sparkfi-projects/actions/workflows/review-project.yml)
 
 只有合并到 main 的 `projects/<SYMBOL>.json` 才属于正式项目目录。提交 Issue、评论、填写标签、关闭 Issue 或生成评审分支均不代表已收录。收录只表示公开资料通过审核，不能自动授权发币、募集、转账或启动挖矿。
 
 ## 项目方
 
-1. 登录 GitHub，新建项目申请。标题为 `[Project] ABC`，ABC 换成实际代币代码。
-2. 直接填写 GitHub 表单，选择项目分类，按需提供 HTTPS Logo 和白皮书链接（各不超过 200 字符），并确认资料真实、同意公开。Studio 的旧版 JSON 草稿仍支持以下五个字段。申请内容、讨论和编辑历史公开，请勿提交密钥、私人联系方式、钱包地址或审核内部资料。
-3. 在原 Issue 查看反馈，按意见修订申请正文。已提交的评审快照不会随 Issue 自动更新。
+1. 在 [SparkFi Studio](https://sparkfi.xyz/#/studio/apply) 填写项目资料并确认公开。请勿提交私钥、助记词、联系方式或内部资料。
+2. 确认消息显示 `https://sparkfi.xyz` 和正确的项目代码、版本，再使用 UniSat 签名。资料由服务账号公开提交，项目方无需登录 GitHub。
+3. 在[申请与进度](https://sparkfi.xyz/#/studio/applications)查看反馈、备份管理码。补件在原单修改，由首次申请的钱包重新签名。管理码只恢复查看权限。
 
 | 字段 | 说明 |
 | --- | --- |

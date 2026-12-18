@@ -1,3 +1,4 @@
+import { excluded, fixtureSymbol } from './production.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, lstatSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -55,6 +56,8 @@ export function generate(files, issues, prs, revision) {
     .map((file) => {
       const p = files[file]
       validate(p, file)
+      if (fixtureSymbol(p.symbol) || /· Test Only$/i.test(p.name))
+        throw new Error('Test project cannot be published')
       if (byId.has(p.source.issue)) throw new Error('Duplicate issue')
       byId.set(p.source.issue, p)
       return p
@@ -73,7 +76,7 @@ export function generate(files, issues, prs, revision) {
       reviews.set(+match[1], pr.number)
   }
   const applications = issues
-    .filter((i) => i.title.startsWith('[Project]') && !byId.has(i.number))
+    .filter((i) => !excluded(i) && i.title.startsWith('[Project]') && !byId.has(i.number))
     .map((i) => {
       const status = projectFields(i, null, i.events, i.editedAt).Status
       const symbol = /^\[Project\] ([A-Z][A-Z0-9]{1,9})$/.exec(i.title.trim())?.[1]
@@ -119,6 +122,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
   }
   const prs = gh('api', '--paginate', '--slurp', 'repos/' + repo + '/pulls?state=open&per_page=100').flat()
+  const issues = applications()
+  for (const project of Object.values(files)) {
+    const source = issues.find((i) => i.number === project.source.issue)
+    if (!source || excluded(source) || source.title.trim() !== '[Project] ' + project.symbol)
+      throw new Error('Missing production source issue')
+  }
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-  console.log(JSON.stringify(generate(files, applications(), prs, revision), null, 2))
+  console.log(JSON.stringify(generate(files, issues, prs, revision), null, 2))
 }

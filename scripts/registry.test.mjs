@@ -154,3 +154,20 @@ test('maps review lifecycle and protects private reviewer decisions', () => {
   assert.throws(() => parseIssue({ ...issue, body: body.replace('2027-01-02', '2027-02-29') }))
   assert.throws(() => parseIssue({ ...issue, body: body.replace('Testnet', 'fake') }))
 })
+
+test('production Studio snapshots retain the signed footer in the source digest', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'sparkfi-registry-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const body = formBody.replace('ZZCHECK', 'SAMPLE')
+  const receipt = '\n\nSubmitted via SparkFi Studio · 12345678-0000-4000-8000-0123456789ab · v2'
+  const issue = fixture({ symbol: 'SAMPLE' }, { body: body + receipt, user: { login: 'sparkfiops' } })
+  assert.throws(() => prepare({ ...issue, user: { login: 'someone' } }, dir))
+  assert.throws(() =>
+    prepare(
+      { ...issue, repository_url: 'https://api.github.com/repos/sparkfi-xyz/sparkfi-projects-test' },
+      dir,
+    ),
+  )
+  assert.throws(() => prepare(fixture({ symbol: 'ZZCHECK' }, { body: formBody }), dir))
+  assert.notEqual(prepare(issue, dir).source.sha256, parseIssue({ ...issue, body }).source.sha256)
+})
