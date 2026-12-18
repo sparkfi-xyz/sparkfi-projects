@@ -1,4 +1,5 @@
 import { excluded } from './production.mjs'
+import { validatePlan } from './plan.mjs'
 import { parseForm } from './form.mjs'
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -25,6 +26,10 @@ export function parseIssue(issue) {
         '',
       ),
     )
+    if (Object.hasOwn(data, 'plan')) {
+      validatePlan(data.plan, data.symbol)
+      limits.plan = 1024
+    }
     if (Object.hasOwn(data, 'network')) limits.network = 12
     if (Object.hasOwn(data, 'launchDate')) limits.launchDate = 10
     Object.assign(limits, { category: 32, logo: 200, whitepaper: 200 })
