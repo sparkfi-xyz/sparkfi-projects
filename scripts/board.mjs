@@ -1,20 +1,34 @@
 import { execFileSync } from 'node:child_process'
-import { parseIssue } from './registry.mjs'
+import { projectFields } from './fields.mjs'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
+
+// Avoid dumping gh stdout (including private field values) on subprocess errors.
+function execute(args, input) {
+  try {
+    return JSON.parse(
+      execFileSync('gh', args, {
+        input,
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }),
+    )
+  } catch (error) {
+    const message = String(error.stderr || '')
+    const kind = message.match(
+      /HTTP [0-9]{3}|Resource not accessible|Bad credentials|Could not resolve|rate limit|Field '[a-zA-Z]+' doesn't exist/,
+    )?.[0]
+    throw new Error('GitHub API request failed: ' + (kind || 'check permissions and schema'))
+  }
+}
 
 const org = 'sparkfi-xyz'
 const repo = org + '/sparkfi-projects'
 const title = 'SparkFi Project Registry'
-const gh = (...args) =>
-  JSON.parse(execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
+const gh = (...args) => execute(args)
 function graphql(query, variables = {}) {
-  const result = JSON.parse(
-    execFileSync('gh', ['api', 'graphql', '--input', '-'], {
-      input: JSON.stringify({ query, variables }),
-      encoding: 'utf8',
-    }),
-  )
-  if (result.errors) throw new Error(JSON.stringify(result.errors))
+  const result = execute(['api', 'graphql', '--input', '-'], JSON.stringify({ query, variables }))
+  if (result.errors) throw new Error('GraphQL operation failed')
   return result.data
 }
 function mutate(name, input, selection = 'clientMutationId') {
@@ -25,26 +39,11 @@ function mutate(name, input, selection = 'clientMutationId') {
 }
 const mode = process.argv[2]
 if (!['setup', 'sync'].includes(mode)) throw new Error('Use setup or sync')
-const projects = gh('project', 'list', '--owner', org, '--limit', '1000', '--format', 'json', '--closed')
-const matches = projects.projects.filter((p) => p.title === title)
-if (matches.length > 1 || matches[0]?.closed) throw new Error('Review conflicting or archived projects')
-let projectId = matches[0]?.id
-if (!projectId && mode === 'setup') {
-  const { organization, repository } = graphql(
-    '{organization(login:"sparkfi-xyz"){id} repository(owner:"sparkfi-xyz",name:"sparkfi-projects"){id}}',
-  )
-  projectId = mutate(
-    'createProjectV2',
-    { ownerId: organization.id, repositoryId: repository.id, title },
-    'projectV2{id}',
-  ).projectV2.id
-  mutate('updateProjectV2', {
-    projectId,
-    public: false,
-    shortDescription: 'SparkFi application review. Only merged records on main are registered.',
-  })
-}
-if (!projectId) throw new Error('Private registry board missing')
+const target = graphql('{organization(login:"sparkfi-xyz"){projectV2(number:1){id title closed public}}}')
+  .organization.projectV2
+if (!target || target.title !== title || target.closed || target.public)
+  throw new Error('Expected private registry #1')
+const projectId = target.id
 function details() {
   return graphql(
     `
@@ -84,7 +83,7 @@ function details() {
 }
 let board = details()
 if (board.public) throw new Error('Expected private registry board')
-console.log(board.url)
+if (mode === 'setup') console.log(board.url)
 const statuses = [
   'Submitted',
   'Reviewing',
@@ -146,52 +145,69 @@ if (mode === 'setup') {
   }
   console.log(details().views.nodes)
 } else {
-  const number = process.argv[3]
-  if (!/^[1-9]\d*$/.test(number)) throw new Error('Issue number required')
-  const issue = gh('api', 'repos/' + repo + '/issues/' + number)
-  if (issue.pull_request || !issue.title.startsWith('[Project]')) throw new Error('Not an application')
-  const { item } = mutate('addProjectV2ItemById', { projectId, contentId: issue.node_id }, 'item{id}')
-  function put(name, type, value) {
-    const f = field(name)
-    if (type === 'singleSelectOptionId') value = f.options.find((o) => o.name === value).id
-    mutate('updateProjectV2ItemFieldValue', {
-      projectId,
-      itemId: item.id,
-      fieldId: f.id,
-      value: { [type]: value },
-    })
+  const query = `query($id:ID!){node(id:$id){... on ProjectV2Item{
+    fieldValues(first:60){nodes{
+      ...on ProjectV2ItemFieldTextValue{text field{...on ProjectV2FieldCommon{name}}}
+      ...on ProjectV2ItemFieldDateValue{date field{...on ProjectV2FieldCommon{name}}}
+      ...on ProjectV2ItemFieldSingleSelectValue{name field{...on ProjectV2FieldCommon{name}}}
+    }}
+  }}}`
+  function read(id) {
+    const values = graphql(query, { id }).node.fieldValues.nodes
+    return Object.fromEntries(
+      values.filter((x) => x?.field).map((x) => [x.field.name, x.text ?? x.date ?? x.name]),
+    )
   }
-  put('Apply Date', 'date', issue.created_at.slice(0, 10))
-  let p
-  try {
-    p = parseIssue({ ...issue, state: 'open' })
-  } catch {
-    /* malformed submissions need changes */
+  function apply(itemId, expected, current) {
+    for (const [name, value] of Object.entries(expected)) {
+      if (value === undefined || (current[name] ?? null) === value) continue
+      const f = field(name)
+      if (!f) throw new Error('Missing field ' + name)
+      const input = { projectId, itemId, fieldId: f.id }
+      if (value === null) mutate('clearProjectV2ItemFieldValue', input)
+      else {
+        const val = f.options
+          ? { singleSelectOptionId: f.options.find((o) => o.name === value).id }
+          : definitions[name] === 'DATE'
+            ? { date: value }
+            : { text: value }
+        mutate('updateProjectV2ItemFieldValue', { ...input, value: val })
+      }
+    }
+    const result = read(itemId)
+    for (const [key, value] of Object.entries(expected)) {
+      if (value !== undefined && (result[key] ?? null) !== value)
+        throw new Error('Readback mismatch for ' + key)
+    }
   }
-  const registered =
-    existsSync('projects') &&
-    readdirSync('projects')
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => JSON.parse(readFileSync('projects/' + f)))
-      .find((record) => record.source.issue === issue.number)
-  const snapshot = registered || p
-  if (snapshot) {
-    put('Symbol', 'text', snapshot.symbol)
-    put('Category', 'singleSelectOptionId', snapshot.category || 'Other')
+  const records = existsSync('projects')
+    ? readdirSync('projects')
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => JSON.parse(readFileSync('projects/' + f)))
+    : []
+  const requested = process.argv[3]
+  const numbers =
+    requested === 'all'
+      ? gh('api', '--paginate', '--slurp', 'repos/' + repo + '/issues?state=all&per_page=100')
+          .flat()
+          .filter((i) => !i.pull_request && i.title.startsWith('[Project]'))
+          .map((i) => i.number)
+      : [requested]
+  for (const number of numbers) {
+    if (!/^[1-9]\d*$/.test(number)) throw new Error('Issue number required')
+    const path = 'repos/' + repo + '/issues/' + number
+    const issue = gh('api', path)
+    const record = records.find((p) => p.source.issue === issue.number)
+    if (issue.pull_request || (!record && !issue.title.startsWith('[Project]')))
+      throw new Error('Not an application')
+    const events = gh('api', '--paginate', '--slurp', path + '/events?per_page=100').flat()
+    const editedAt = graphql('query($id:ID!){node(id:$id){... on Issue{lastEditedAt}}}', {
+      id: issue.node_id,
+    }).node.lastEditedAt
+    const { item } = mutate('addProjectV2ItemById', { projectId, contentId: issue.node_id }, 'item{id}')
+    const current = read(item.id)
+    const expected = projectFields(issue, record, events, editedAt, current)
+    apply(item.id, expected, current)
+    console.log('Verified application #' + number + ' by reading back synchronized fields')
   }
-  const labels = issue.labels.map((l) => l.name)
-  const status = registered
-    ? 'Registered'
-    : issue.state === 'closed'
-      ? labels.includes('rejected')
-        ? 'Rejected'
-        : 'Closed'
-      : !p || labels.includes('changes-requested')
-        ? 'Changes Requested'
-        : labels.includes('approved')
-          ? 'Approved'
-          : issue.assignees.length
-            ? 'Reviewing'
-            : 'Submitted'
-  put('Status', 'singleSelectOptionId', status)
 }

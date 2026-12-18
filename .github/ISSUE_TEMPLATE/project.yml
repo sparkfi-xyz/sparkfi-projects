@@ -55,6 +55,16 @@ body:
   attributes:
     label: Whitepaper / 白皮书
     placeholder: https://example.org
+- type: dropdown
+  id: network
+  attributes:
+    label: Network / 目标网络
+    options: [Undecided, Testnet, Mainnet]
+- type: input
+  id: launch-date
+  attributes:
+    label: Launch date / 计划上线日期
+    placeholder: YYYY-MM-DD
 - type: textarea
   id: risk
   attributes:

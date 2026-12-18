@@ -18,6 +18,8 @@ export function parseIssue(issue) {
   if (form) {
     requireValid(!blocks.length, 'Ambiguous form')
     data = parseForm(issue.body)
+    if (Object.hasOwn(data, 'network')) limits.network = 12
+    if (Object.hasOwn(data, 'launchDate')) limits.launchDate = 10
     Object.assign(limits, { category: 32, logo: 200, whitepaper: 200 })
   } else {
     requireValid(blocks.length === 1, 'Expected exactly one JSON block')
@@ -33,7 +35,7 @@ export function parseIssue(issue) {
     requireValid(
       typeof val === 'string' &&
         val.trim().length <= limit &&
-        (['website', 'logo', 'whitepaper'].includes(key) || val.trim()),
+        (['website', 'logo', 'whitepaper', 'network', 'launchDate'].includes(key) || val.trim()),
       'Invalid ' + key,
     )
     requireValid(

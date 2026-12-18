@@ -6,6 +6,8 @@ const fields = {
   'Website / 官网': 'website',
   'Logo URL / 标志链接': 'logo',
   'Whitepaper / 白皮书': 'whitepaper',
+  'Network / 目标网络': 'network',
+  'Launch date / 计划上线日期': 'launchDate',
   'Risks / 风险披露': 'risk',
   'Confirmation / 确认': 'consent',
 }
@@ -22,7 +24,18 @@ export function parseForm(body) {
     const value = lines.join('\n').trim()
     values[fields[label]] = value === '_No response_' ? '' : value
   }
-  if (Object.keys(values).length !== Object.keys(fields).length) throw new Error('Incomplete form')
+  for (const key of Object.values(fields)) {
+    if (!['network', 'launchDate'].includes(key) && !Object.hasOwn(values, key))
+      throw new Error('Incomplete form')
+  }
+  if (values.network === 'Undecided') values.network = ''
+  if (values.network && !['Testnet', 'Mainnet'].includes(values.network)) throw new Error('Unknown network')
+  if (
+    values.launchDate &&
+    (!/^\d{4}-\d{2}-\d{2}$/.test(values.launchDate) ||
+      new Date(values.launchDate).toISOString().slice(0, 10) !== values.launchDate)
+  )
+    throw new Error('Invalid date')
   if (values.consent !== '- [x] I confirm accuracy and consent to publication / 确认资料真实并同意公开')
     throw new Error('Confirmation required')
   delete values.consent

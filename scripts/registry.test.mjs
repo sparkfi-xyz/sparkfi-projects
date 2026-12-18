@@ -109,3 +109,43 @@ test('native GitHub form supports optional links, CRLF and explicit consent', ()
   ])
     assert.throws(() => read(body))
 })
+
+import { projectFields } from './fields.mjs'
+test('maps review lifecycle and protects private reviewer decisions', () => {
+  const body = formBody.replace(
+    '### Risks',
+    '### Network / 目标网络\n\nTestnet\n\n### Launch date / 计划上线日期\n\n2027-01-02\n\n### Risks',
+  )
+  const issue = fixture(
+    { symbol: 'ZZCHECK' },
+    { body, labels: [], assignees: [], created_at: '2026-12-18T10:00:00Z' },
+  )
+  const read = (label, edits = {}, record, editedAt) =>
+    projectFields(
+      { ...issue, labels: label ? [{ name: label }] : [], ...edits },
+      record,
+      label ? [{ event: 'labeled', label: { name: label }, created_at: '2026-12-19T10:00:00Z' }] : [],
+      editedAt,
+      { Priority: 'High', 'Risk Level': 'Medium' },
+    )
+  const data = read()
+  assert.equal(data.Status, 'Submitted')
+  assert.equal(data.Network, 'Testnet')
+  assert.equal(data['Launch Date'], '2027-01-02')
+  assert.equal(data.Priority, undefined)
+  assert.equal(data['Risk Level'], undefined)
+  assert.equal(read(null, { assignees: [{}] }).Status, 'Reviewing')
+  assert.equal(read('approved').Status, 'Approved')
+  assert.equal(read('approved')['Review Date'], '2026-12-19')
+  assert.equal(read('approved', {}, null, '2026-12-20T10:00:00Z').Status, 'Reviewing')
+  assert.equal(read('changes-requested').Status, 'Changes Requested')
+  assert.equal(read('rejected', { state: 'closed' }).Status, 'Rejected')
+  assert.equal(read(null, { state: 'closed' }).Status, 'Closed')
+  const record = parseIssue(issue)
+  const stored = read(null, { state: 'closed', body: 'changed' }, record)
+  assert.equal(stored.Status, 'Registered')
+  assert.equal(stored.Symbol, 'ZZCHECK')
+  assert.equal(stored.Version, record.source.sha256.slice(0, 12))
+  assert.throws(() => parseIssue({ ...issue, body: body.replace('2027-01-02', '2027-02-29') }))
+  assert.throws(() => parseIssue({ ...issue, body: body.replace('Testnet', 'fake') }))
+})

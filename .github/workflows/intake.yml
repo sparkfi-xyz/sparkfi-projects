@@ -1,31 +1,38 @@
 name: Application intake
 on:
+  push:
+    branches: [main]
+    paths: ['projects/*.json', 'scripts/board.mjs', 'scripts/fields.mjs', '.github/workflows/intake.yml']
+  schedule:
+    - cron: '21 2 * * *'
   issues:
     types: [opened, edited, reopened, assigned, unassigned, labeled, unlabeled, closed]
   workflow_dispatch:
     inputs:
       issue:
-        description: Application issue number to refresh
+        description: Application issue number or all
         required: true
         type: string
 permissions:
   contents: read
   issues: read
 concurrency:
-  group: intake-${{ github.event.issue.number || inputs.issue }}
+  group: intake-${{ github.event.issue.number || inputs.issue || 'all' }}
   cancel-in-progress: true
 jobs:
   intake:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.issue.title, '[Project]'))
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'issues' || startsWith(github.event.issue.title, '[Project]'))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     env:
-      ISSUE: ${{ github.event.issue.number || inputs.issue }}
+      ISSUE: ${{ github.event.issue.number || inputs.issue || 'all' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: main
           persist-credentials: false
       - name: Validate application
+        if: env.ISSUE != 'all'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -39,13 +46,13 @@ jobs:
               try {console.log("Valid application",parseIssue(issue).symbol)}
               catch {console.error("::error::Invalid application. Check the form fields, confirmation and title.");process.exit(1)}
             }'
-      - name: Sync private board when configured
+      - name: Sync private board and verify fields
         if: always() && !cancelled()
         env:
           GH_TOKEN: ${{ secrets.REGISTRY_PROJECT_TOKEN }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "::warning::Registry project token unavailable. Check native auto-add or sync manually."
-            exit 0
+            echo "::error::Registry project credential unavailable."
+            exit 1
           fi
           node scripts/board.mjs sync "$ISSUE"
