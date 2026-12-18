@@ -11,6 +11,8 @@ assert.match(sha, /^[a-f0-9]{40}$/)
 const api = (path) =>
   JSON.parse(execFileSync('gh', ['api', 'repos/sparkfi-xyz/sparkfi-projects/' + path], { encoding: 'utf8' }))
 const pr = api('pulls/' + number)
+assert.equal(pr.state, 'open')
+assert.equal(pr.base.ref, 'main')
 assert.equal(pr.head.sha, sha)
 assert.equal(pr.changed_files, 1)
 const [file] = api('pulls/' + number + '/files')

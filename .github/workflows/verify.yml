@@ -1,6 +1,8 @@
 name: Verify application snapshot
 on:
+  # The review workflow verifies the opening snapshot directly. Recheck later revisions.
   pull_request:
+    types: [synchronize, reopened, ready_for_review]
     branches: [main]
     paths: ['projects/**']
   workflow_dispatch:

@@ -85,7 +85,15 @@ function details() {
 let board = details()
 if (board.public) throw new Error('Expected private registry board')
 console.log(board.url)
-const statuses = ['Submitted', 'Reviewing', 'Changes Requested', 'Approved', 'Registered', 'Rejected']
+const statuses = [
+  'Submitted',
+  'Reviewing',
+  'Changes Requested',
+  'Approved',
+  'Registered',
+  'Rejected',
+  'Closed',
+]
 const definitions = {
   Status: statuses,
   Symbol: 'TEXT',
@@ -108,7 +116,7 @@ if (mode === 'setup') {
           (v, i) =>
             prior?.options.find((o) => o.name === v) ?? {
               name: v,
-              color: ['GRAY', 'BLUE', 'YELLOW', 'PURPLE', 'GREEN', 'RED'][i % 6],
+              color: ['GRAY', 'BLUE', 'YELLOW', 'PURPLE', 'GREEN', 'RED', 'GRAY'][i % 7],
               description: v,
             },
         )
@@ -160,20 +168,24 @@ if (mode === 'setup') {
   } catch {
     /* malformed submissions need changes */
   }
-  if (p) {
-    put('Symbol', 'text', p.symbol)
-    put('Category', 'singleSelectOptionId', p.category || 'Other')
-  }
   const registered =
     existsSync('projects') &&
     readdirSync('projects')
       .filter((f) => f.endsWith('.json'))
-      .some((f) => JSON.parse(readFileSync('projects/' + f)).source.issue === issue.number)
+      .map((f) => JSON.parse(readFileSync('projects/' + f)))
+      .find((record) => record.source.issue === issue.number)
+  const snapshot = registered || p
+  if (snapshot) {
+    put('Symbol', 'text', snapshot.symbol)
+    put('Category', 'singleSelectOptionId', snapshot.category || 'Other')
+  }
   const labels = issue.labels.map((l) => l.name)
   const status = registered
     ? 'Registered'
     : issue.state === 'closed'
-      ? 'Rejected'
+      ? labels.includes('rejected')
+        ? 'Rejected'
+        : 'Closed'
       : !p || labels.includes('changes-requested')
         ? 'Changes Requested'
         : labels.includes('approved')

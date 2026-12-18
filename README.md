@@ -22,7 +22,7 @@
 
 1. 通过官方渠道核实申请人身份和资料归属，检查内容是否适合公开，核对是否有重复的 Issue 或 PR。需补充资料时在原 Issue 反馈，拒绝时关闭并说明原因。
 2. 初审通过后由具有写权限的维护者添加 `approved` 标签，或在 Actions 中选择 **Review SparkFi project**，从 main 运行，输入 Issue 编号。工作流读取开放的 Issue，校验字段并固定正文 SHA-256。只推送独立评审分支，不写入 main。
-3. 合并前从 main 手动运行 **Verify application snapshot** 并传入 PR 编号，确认仍是同一份公开申请。审核时不要仅依赖过去的校验结果。检查 PR 只新增预期项目文件，核对来源编号、正文版本和所有字段。若 Issue 已关闭或内容发生变化，请关闭旧 PR 并重新审核。若同一申请有多个分支，只合并最终认可的版本。
+3. 合并前从 main 手动运行 **Verify application snapshot** 并传入 PR 编号，确认仍是同一份公开申请。自动创建 PR 时初审工作流会立即核对快照。更新提交、重新打开或转为待审时会再次检查，手工新建 PR 时需手动触发独立复核。检查 PR 只新增预期项目文件，核对来源编号、正文版本和所有字段。若 Issue 已关闭或内容发生变化，请关闭旧 PR 并重新审核。若同一申请有多个分支，只合并最终认可的版本。
 4. 合并 PR 后项目正式入库。PR 说明中的 `Closes #编号` 会关联并关闭申请。再次修改 Issue 不会变更 main。首版只支持新增，修订已收录项目须单独评审变更 PR。
 
 ### 仓库设置
@@ -37,12 +37,12 @@
 gh api repos/sparkfi-xyz/sparkfi-projects/issues/编号 | node scripts/registry.mjs
 ```
 
-## SparkFi Project Registry
+## [SparkFi Project Registry](https://github.com/orgs/sparkfi-xyz/projects/1)（仅团队可见）
 
 组织私有看板使用 GitHub Projects。管理员在仓库根目录用已授权 project 权限的 GitHub CLI 执行 `node scripts/board.mjs setup`。重复执行复用同名项目，保留已有状态。看板内置 Assignees 用于指派审核人。Issue 正文、标签、指派和评论公开，内部风险分级只放在私有字段。
 
 - 在看板 Workflows → Auto-add to project 选择 sparkfi-xyz/sparkfi-projects，过滤 `is:issue is:open`。已有申请可以手动同步。
 - 需要自动更新看板字段时，在仓库 Actions secrets 中配置专用的 REGISTRY_PROJECT_TOKEN，限组织 Projects 读写和本仓库 Issues 读取。禁止使用个人日常 CLI 令牌。默认仓库令牌没有跨组织看板权限。未配置时申请校验仍运行，维护者可在最新 main 上执行 `node scripts/board.mjs sync 编号`。
-- 新申请 Submitted，指派审核人后 Reviewing，需补充资料时添加 changes-requested。资料补齐后移除该标签。初审通过时添加 approved，拒绝时关闭原申请。已入库记录按来源 Issue 识别为 Registered，编辑原申请不能替换正式记录。
+- 新申请 Submitted，指派审核人后 Reviewing，需补充资料时添加 changes-requested。资料补齐后移除该标签。初审通过时添加 approved，拒绝时加 rejected 标签后关闭原申请。普通关闭对应 Closed，不能据此推断是否入库。已入库记录按来源 Issue 识别为 Registered，编辑原申请不能替换正式记录。
 - 看板状态仅用于协调。拖动卡片不会写入仓库。Issue 修改后需移除 approved，关闭旧 PR 并重新初审。合并 PR 才正式收录。合并之后通过 Issue 关闭事件同步，也可运行 Application intake 手动刷新。
-- 若 GitHub 拒绝自动创建 PR，请在仓库 Settings → Actions → General 启用 Allow GitHub Actions to create and approve pull requests。工作流本身不会批准或合并 PR。
+- 若 GitHub 拒绝自动创建 PR，先检查组织策略，再在仓库 Settings → Actions → General 启用 Allow GitHub Actions to create and approve pull requests。工作流本身不会批准或合并 PR。
